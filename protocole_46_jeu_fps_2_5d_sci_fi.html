@@ -1,0 +1,2459 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>PROTOCOLE 46</title>
+  <style>
+    /* =========================================================================
+       STYLES GLOBAUX & THÈME NOIR / VIOLET NÉON / INDUSTRIEL FUTURISTE
+       ========================================================================= */
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap');
+
+    :root {
+      --bg-obsidian: #05020a;
+      --neon-purple: #b026ff;
+      --neon-magenta: #ff00ff;
+      --neon-light: #e056fd;
+      --metal-dark: #14111c;
+      --glass-bg: rgba(12, 6, 22, 0.72);
+      --glass-border: rgba(176, 38, 255, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-obsidian);
+      color: #f3e8ff;
+      font-family: 'Share Tech Mono', monospace;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #000;
+    }
+
+    /* Canvas principal occupant tout l'écran */
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      cursor: crosshair;
+    }
+
+    /* Effet scanlines subtil sur tout l'écran */
+    .scanlines {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(10, 0, 20, 0.18) 3px,
+        rgba(0, 0, 0, 0.25) 4px
+      );
+      z-index: 10;
+    }
+
+    /* =========================================================================
+       MENU PRINCIPAL
+       ========================================================================= */
+    #menu-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 3.5vh 4vw;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+
+    #menu-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .menu-header {
+      text-align: center;
+      margin-top: 1vh;
+    }
+
+    .game-title {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: clamp(2.2rem, 6vw, 4.8rem);
+      letter-spacing: 0.22em;
+      color: #ffffff;
+      text-shadow:
+        0 0 12px var(--neon-purple),
+        0 0 28px var(--neon-purple),
+        0 0 55px var(--neon-magenta);
+      animation: titleGlitch 4.5s infinite;
+    }
+
+    .game-subtitle {
+      font-size: clamp(0.75rem, 1.3vw, 1rem);
+      letter-spacing: 0.35em;
+      color: var(--neon-light);
+      margin-top: 0.4rem;
+      opacity: 0.85;
+      text-shadow: 0 0 8px var(--neon-purple);
+    }
+
+    @keyframes titleGlitch {
+      0%, 92%, 100% { transform: translate(0, 0); opacity: 1; }
+      93% { transform: translate(-3px, 1px); text-shadow: 3px 0 #ff00ff, -3px 0 #00ffff; }
+      94% { transform: translate(3px, -1px); opacity: 0.85; }
+      95% { transform: translate(0, 0); opacity: 1; }
+      97% { transform: translate(2px, 0); text-shadow: -2px 0 #ff00ff, 2px 0 #b026ff; }
+    }
+
+    .menu-buttons {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 2vh;
+      pointer-events: auto;
+    }
+
+    .sci-btn {
+      position: relative;
+      min-width: 240px;
+      padding: 13px 26px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-left: 4px solid var(--neon-purple);
+      border-radius: 6px;
+      color: #ffffff;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-align: left;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+    }
+
+    .sci-btn:hover, .sci-btn:focus {
+      outline: none;
+      background: rgba(176, 38, 255, 0.25);
+      border-color: var(--neon-light);
+      border-left-color: #ffffff;
+      transform: translateX(8px);
+      box-shadow: 0 0 22px rgba(176, 38, 255, 0.65);
+    }
+
+    .sci-btn:active {
+      transform: translateX(4px) scale(0.98);
+    }
+
+    /* =========================================================================
+       MODALES (CONTRÔLES, PAUSE, GAME OVER, VICTOIRE)
+       ========================================================================= */
+    .modal-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      background: rgba(4, 1, 10, 0.84);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 560px;
+      background: linear-gradient(145deg, rgba(18, 9, 32, 0.95), rgba(8, 4, 16, 0.98));
+      border: 1px solid var(--neon-purple);
+      border-radius: 12px;
+      padding: 28px 32px;
+      box-shadow: 0 0 40px rgba(176, 38, 255, 0.35), inset 0 0 20px rgba(176, 38, 255, 0.12);
+      text-align: center;
+    }
+
+    .modal-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(1.4rem, 3vw, 2.1rem);
+      font-weight: 900;
+      letter-spacing: 0.15em;
+      color: #fff;
+      text-shadow: 0 0 16px var(--neon-purple);
+      margin-bottom: 14px;
+    }
+
+    .modal-title.danger {
+      color: #ff4dff;
+      text-shadow: 0 0 18px #ff0066;
+    }
+
+    .modal-text {
+      font-size: 0.95rem;
+      line-height: 1.6;
+      color: #d8c4f0;
+      margin-bottom: 20px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 16px;
+      text-align: left;
+      margin: 18px 0 24px;
+      font-size: 0.88rem;
+    }
+
+    .ctrl-key {
+      color: var(--neon-light);
+      font-weight: bold;
+      background: rgba(176, 38, 255, 0.15);
+      border: 1px solid rgba(176, 38, 255, 0.4);
+      padding: 4px 8px;
+      border-radius: 4px;
+      display: inline-block;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 20px 0 24px;
+    }
+
+    .stat-card {
+      background: rgba(176, 38, 255, 0.1);
+      border: 1px solid rgba(176, 38, 255, 0.35);
+      border-radius: 8px;
+      padding: 12px 8px;
+    }
+
+    .stat-val {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.35rem;
+      color: #fff;
+      text-shadow: 0 0 10px var(--neon-purple);
+    }
+
+    .stat-lbl {
+      font-size: 0.72rem;
+      color: var(--neon-light);
+      margin-top: 4px;
+      letter-spacing: 0.08em;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .modal-actions .sci-btn {
+      min-width: 190px;
+      text-align: center;
+      border-left-width: 1px;
+    }
+
+    .modal-actions .sci-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    /* Bannière d'avertissement IA (CORE-46) */
+    #ai-banner {
+      position: absolute;
+      top: 15%;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      padding: 8px 22px;
+      background: rgba(20, 0, 35, 0.78);
+      border: 1px solid var(--neon-magenta);
+      border-radius: 4px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(0.8rem, 1.8vw, 1.15rem);
+      letter-spacing: 0.2em;
+      color: #ff99ff;
+      text-shadow: 0 0 10px var(--neon-magenta);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+    }
+
+    #ai-banner.visible {
+      opacity: 1;
+    }
+
+    /* Indication clic pour verrouiller la souris */
+    #pointer-hint {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      background: rgba(10, 4, 20, 0.7);
+      border: 1px solid rgba(176, 38, 255, 0.4);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      color: #d8b4fe;
+      pointer-events: none;
+      display: none;
+    }
+
+    /* Contrôles tactiles sur mobile/tablette */
+    #touch-controls {
+      position: absolute;
+      inset: 0;
+      z-index: 18;
+      pointer-events: none;
+      display: none;
+    }
+
+    .touch-pad {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      display: grid;
+      grid-template-columns: repeat(3, 52px);
+      grid-template-rows: repeat(2, 52px);
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .touch-actions {
+      position: absolute;
+      bottom: 24px;
+      right: 20px;
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .t-btn {
+      background: rgba(20, 8, 38, 0.65);
+      border: 1px solid var(--neon-purple);
+      border-radius: 10px;
+      color: #fff;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    .t-btn.fire {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: rgba(176, 38, 255, 0.45);
+      box-shadow: 0 0 15px var(--neon-purple);
+    }
+
+    .t-btn.quantum {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      align-self: center;
+      background: rgba(255, 0, 255, 0.3);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    <div class="scanlines"></div>
+
+    <!-- Bannière de messages IA / Anomalies -->
+    <div id="ai-banner">LA RÉALITÉ EST CORROMPUE</div>
+    <div id="pointer-hint">Cliquez sur l'écran pour viser à la souris • [P] Pause</div>
+
+    <!-- Menu Principal -->
+    <div id="menu-overlay">
+      <div class="menu-header">
+        <div class="game-title">PROTOCOLE 46</div>
+        <div class="game-subtitle">ANOMALIE QUANTIQUE // SECTEURS 01 - 03</div>
+      </div>
+      <div class="menu-buttons">
+        <button id="btn-start" class="sci-btn">▶ START</button>
+        <button id="btn-controls" class="sci-btn">⚙ CONTRÔLES</button>
+        <button id="btn-sound" class="sci-btn">🔊 SON : ON</button>
+      </div>
+    </div>
+
+    <!-- Modale Contrôles -->
+    <div id="modal-controls" class="modal-overlay">
+      <div class="modal-box">
+        <div class="modal-title">CONTRÔLES</div>
+        <div class="controls-grid">
+          <div><span class="ctrl-key">Z Q S D</span> / <span class="ctrl-key">W A S D</span></div>
+          <div>Se déplacer</div>
+          <div><span class="ctrl-key">SOURIS</span> / <span class="ctrl-key">← →</span></div>
+          <div>Tourner la caméra</div>
+          <div><span class="ctrl-key">CLIC GAUCHE</span> / <span class="ctrl-key">ESPACE</span></div>
+          <div>Tir Laser</div>
+          <div><span class="ctrl-key">F</span> / <span class="ctrl-key">CLIC DROIT</span></div>
+          <div>Distorsion Quantique (ralenti + dégâts)</div>
+          <div><span class="ctrl-key">P</span> / <span class="ctrl-key">ÉCHAP</span></div>
+          <div>Pause</div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-close-controls" class="sci-btn">FERMER</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modale Pause -->
+    <div id="modal-pause" class="modal-overlay">
+      <div class="modal-box">
+        <div class="modal-title">PAUSE // SYSTÈME EN VEILLE</div>
+        <p class="modal-text">La simulation temporelle est suspendue.</p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="sci-btn">REPRENDRE</button>
+          <button id="btn-pause-sound" class="sci-btn">SON : ON</button>
+          <button id="btn-pause-menu" class="sci-btn">MENU PRINCIPAL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modale Game Over -->
+    <div id="modal-gameover" class="modal-overlay">
+      <div class="modal-box">
+        <div class="modal-title danger">GAME OVER // SIGNAL PERDU</div>
+        <p class="modal-text" id="gameover-msg">CORE-46 a purgé ton anomalie du secteur.</p>
+        <div class="modal-actions">
+          <button id="btn-retry" class="sci-btn">RÉESSAYER LE NIVEAU</button>
+          <button id="btn-go-menu" class="sci-btn">MENU PRINCIPAL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modale Victoire -->
+    <div id="modal-victory" class="modal-overlay">
+      <div class="modal-box">
+        <div class="modal-title">VICTOIRE // PROTOCOLE 46 NEUTRALISÉ</div>
+        <p class="modal-text">Le noyau de CORE-46 s'est effondré. La réalité se stabilise enfin.</p>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-val" id="stat-time">00:00</div>
+            <div class="stat-lbl">TEMPS TOTAL</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="stat-kills">0</div>
+            <div class="stat-lbl">HOSTILES PURGÉS</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="stat-acc">0%</div>
+            <div class="stat-lbl">PRÉCISION</div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-replay" class="sci-btn">REJOUER</button>
+          <button id="btn-vic-menu" class="sci-btn">MENU PRINCIPAL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Contrôles Tactiles (affichés si appareil tactile détecté) -->
+    <div id="touch-controls">
+      <div class="touch-pad">
+        <div></div>
+        <button class="t-btn" data-key="up">▲</button>
+        <div></div>
+        <button class="t-btn" data-key="left">◀</button>
+        <button class="t-btn" data-key="down">▼</button>
+        <button class="t-btn" data-key="right">▶</button>
+      </div>
+      <div class="touch-actions">
+        <button class="t-btn quantum" id="t-quantum">⚡F</button>
+        <button class="t-btn fire" id="t-fire">TIR</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       PROTOCOLE 46 — MOTEUR COMPLET 2.5D RAYCASTING + AUDIO HYBRIDE + UI
+       ========================================================================= */
+    (() => {
+      'use strict';
+
+      // --- RÉSOLUTION INTERNE CRISP (16:9 rétro-futuriste fluide à 60 FPS) ---
+      const SCREEN_W = 640;
+      const SCREEN_H = 360;
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      canvas.width = SCREEN_W;
+      canvas.height = SCREEN_H;
+
+      // Éléments DOM
+      const menuOverlay = document.getElementById('menu-overlay');
+      const modalControls = document.getElementById('modal-controls');
+      const modalPause = document.getElementById('modal-pause');
+      const modalGameover = document.getElementById('modal-gameover');
+      const modalVictory = document.getElementById('modal-victory');
+      const aiBanner = document.getElementById('ai-banner');
+      const pointerHint = document.getElementById('pointer-hint');
+      const btnSound = document.getElementById('btn-sound');
+      const btnPauseSound = document.getElementById('btn-pause-sound');
+
+      // =======================================================================
+      // 1. SYSTÈME AUDIO HYBRIDE (FICHIERS LOCAUX + FALLBACK WEB AUDIO API)
+      // =======================================================================
+      class HybridAudioManager {
+        constructor() {
+          this.enabled = true;
+          this.ctx = null;
+          this.currentMusic = null;
+          this.musicTimer = null;
+          this.stepCount = 0;
+
+          // Configuration des 8 fichiers locaux de l'équipe
+          this.filePaths = {
+            ambient: 'sounds/ambient.wav',
+            walk: 'sounds/walk.wav',
+            laser: 'sounds/laser.m4a',
+            alert: 'sounds/alert.wav',
+            boss1: 'sounds/boss1.wav',
+            boss2: 'sounds/boss2.wav',
+            door: 'sounds/door.wav',
+            jumpscare: 'sounds/jumpscare.wav'
+          };
+
+          this.localAudio = {};
+          this.localReady = {};
+
+          // Tentative de préchargement silencieux des fichiers locaux
+          for (const [key, path] of Object.entries(this.filePaths)) {
+            const audio = new Audio();
+            audio.src = path;
+            audio.preload = 'auto';
+            if (key === 'ambient' || key === 'boss1' || key === 'boss2') {
+              audio.loop = true;
+              audio.volume = key === 'ambient' ? 0.25 : 0.35;
+            } else {
+              audio.volume = key === 'jumpscare' ? 0.6 : 0.45;
+            }
+            audio.addEventListener('canplaythrough', () => {
+              this.localReady[key] = true;
+            }, { once: true });
+            audio.addEventListener('error', () => {
+              this.localReady[key] = false;
+            }, { once: true });
+            this.localAudio[key] = audio;
+          }
+        }
+
+        initContext() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        toggle() {
+          this.enabled = !this.enabled;
+          const label = this.enabled ? '🔊 SON : ON' : '🔇 SON : OFF';
+          btnSound.textContent = label;
+          btnPauseSound.textContent = this.enabled ? 'SON : ON' : 'SON : OFF';
+          if (!this.enabled) {
+            this.stopMusic();
+          } else if (this.currentMusic) {
+            const m = this.currentMusic;
+            this.currentMusic = null;
+            this.playMusic(m);
+          }
+        }
+
+        stopMusic() {
+          for (const k of ['ambient', 'boss1', 'boss2']) {
+            if (this.localAudio[k]) {
+              this.localAudio[k].pause();
+              this.localAudio[k].currentTime = 0;
+            }
+          }
+          if (this.musicTimer) {
+            clearInterval(this.musicTimer);
+            this.musicTimer = null;
+          }
+        }
+
+        playMusic(trackName) {
+          if (this.currentMusic === trackName && this.enabled) return;
+          this.stopMusic();
+          this.currentMusic = trackName;
+          if (!this.enabled) return;
+          this.initContext();
+
+          // Si le fichier local existe, on le joue
+          if (this.localReady[trackName]) {
+            this.localAudio[trackName].currentTime = 0;
+            this.localAudio[trackName].play().catch(() => {});
+            return;
+          }
+
+          // Sinon, boucle synthétique Web Audio adaptée à chaque ambiance
+          this.stepCount = 0;
+          if (trackName === 'ambient') {
+            this.playSynthAmbientPulse();
+            this.musicTimer = setInterval(() => this.playSynthAmbientPulse(), 2200);
+          } else if (trackName === 'boss1') {
+            // Rythme industriel lourd pour TITAN-26
+            this.musicTimer = setInterval(() => this.playSynthBoss1Step(), 240);
+          } else if (trackName === 'boss2') {
+            // Arpège robotique sombre et rapide pour CORE-46
+            this.musicTimer = setInterval(() => this.playSynthBoss2Step(), 150);
+          }
+        }
+
+        playSFX(name) {
+          if (!this.enabled) return;
+          this.initContext();
+
+          if (this.localReady[name]) {
+            const a = this.localAudio[name];
+            a.currentTime = 0;
+            a.play().catch(() => {});
+            return;
+          }
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          switch (name) {
+            case 'laser': {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(980, now);
+              osc.frequency.exponentialRampToValueAtTime(140, now + 0.14);
+              gain.gain.setValueAtTime(0.18, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+              osc.connect(gain).connect(this.ctx.destination);
+              osc.start(now);
+              osc.stop(now + 0.16);
+              break;
+            }
+            case 'walk': {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(110 + Math.random() * 25, now);
+              osc.frequency.exponentialRampToValueAtTime(45, now + 0.06);
+              gain.gain.setValueAtTime(0.08, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+              osc.connect(gain).connect(this.ctx.destination);
+              osc.start(now);
+              osc.stop(now + 0.08);
+              break;
+            }
+            case 'alert': {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'square';
+              osc.frequency.setValueAtTime(620, now);
+              osc.frequency.setValueAtTime(880, now + 0.06);
+              gain.gain.setValueAtTime(0.09, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+              osc.connect(gain).connect(this.ctx.destination);
+              osc.start(now);
+              osc.stop(now + 0.17);
+              break;
+            }
+            case 'door': {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(95, now);
+              osc.frequency.linearRampToValueAtTime(42, now + 0.55);
+              gain.gain.setValueAtTime(0.22, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+              osc.connect(gain).connect(this.ctx.destination);
+              osc.start(now);
+              osc.stop(now + 0.62);
+              break;
+            }
+            case 'jumpscare': {
+              // Impact strident et saturé pour SPARK
+              for (let i = 0; i < 3; i++) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = i === 0 ? 'sawtooth' : 'square';
+                osc.frequency.setValueAtTime(140 + i * 230, now);
+                osc.frequency.linearRampToValueAtTime(55 + i * 90, now + 0.45);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+                osc.connect(gain).connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.5);
+              }
+              break;
+            }
+            case 'hit': {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(320, now);
+              osc.frequency.exponentialRampToValueAtTime(90, now + 0.08);
+              gain.gain.setValueAtTime(0.14, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+              osc.connect(gain).connect(this.ctx.destination);
+              osc.start(now);
+              osc.stop(now + 0.1);
+              break;
+            }
+            case 'pickup': {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(520, now);
+              osc.frequency.setValueAtTime(780, now + 0.07);
+              gain.gain.setValueAtTime(0.14, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+              osc.connect(gain).connect(this.ctx.destination);
+              osc.start(now);
+              osc.stop(now + 0.23);
+              break;
+            }
+          }
+        }
+
+        playSynthAmbientPulse() {
+          if (!this.ctx || !this.enabled) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(52 + (this.stepCount % 2) * 6, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.07, now + 0.8);
+          gain.gain.linearRampToValueAtTime(0.001, now + 2.1);
+          osc.connect(gain).connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 2.15);
+          this.stepCount++;
+        }
+
+        playSynthBoss1Step() {
+          if (!this.ctx || !this.enabled) return;
+          const now = this.ctx.currentTime;
+          const s = this.stepCount % 8;
+          if (s === 0 || s === 3 || s === 4) {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(s === 4 ? 75 : 58, now);
+            osc.frequency.exponentialRampToValueAtTime(32, now + 0.18);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            osc.connect(gain).connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.21);
+          }
+          this.stepCount++;
+        }
+
+        playSynthBoss2Step() {
+          if (!this.ctx || !this.enabled) return;
+          const now = this.ctx.currentTime;
+          const notes = [110, 130.8, 164.8, 155.5, 110, 196, 164.8, 146.8];
+          const freq = notes[this.stepCount % notes.length];
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.connect(gain).connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.13);
+          this.stepCount++;
+        }
+      }
+
+      const audio = new HybridAudioManager();
+
+      // =======================================================================
+      // 2. GÉNÉRATION DES TEXTURES PROCÉDURALES 64x64 (MURS FUTURISTES)
+      // =======================================================================
+      const TEX_SIZE = 64;
+      const textures = {};
+
+      function createTexture(drawFn) {
+        const c = document.createElement('canvas');
+        c.width = TEX_SIZE;
+        c.height = TEX_SIZE;
+        const tctx = c.getContext('2d');
+        drawFn(tctx, TEX_SIZE);
+        return c;
+      }
+
+      function initTextures() {
+        // 1: Mur industriel sombre avec conduits néon violet
+        textures[1] = createTexture((g, s) => {
+          g.fillStyle = '#14101d';
+          g.fillRect(0, 0, s, s);
+          g.strokeStyle = '#251c36';
+          g.lineWidth = 2;
+          g.strokeRect(2, 2, s - 4, s - 4);
+          // Panneaux métalliques
+          g.fillStyle = '#1b1528';
+          g.fillRect(6, 6, s - 12, 20);
+          g.fillRect(6, 38, s - 12, 20);
+          // Conduit néon central
+          g.fillStyle = '#6d12b5';
+          g.fillRect(0, 29, s, 6);
+          g.fillStyle = '#e056fd';
+          g.fillRect(0, 31, s, 2);
+          // Rivets
+          g.fillStyle = '#4c3a6e';
+          for (let x = 10; x < s; x += 14) {
+            g.fillRect(x, 10, 2, 2);
+            g.fillRect(x, 52, 2, 2);
+          }
+        });
+
+        // 2: Faille cosmique / Nébuleuse irréelle
+        textures[2] = createTexture((g, s) => {
+          const grad = g.createLinearGradient(0, 0, s, s);
+          grad.addColorStop(0, '#090214');
+          grad.addColorStop(0.5, '#2b0852');
+          grad.addColorStop(1, '#0d031f');
+          g.fillStyle = grad;
+          g.fillRect(0, 0, s, s);
+          // Étoiles & filaments quantiques
+          g.fillStyle = '#ff66ff';
+          for (let i = 0; i < 18; i++) {
+            const x = (i * 19 + 7) % s;
+            const y = (i * 29 + 11) % s;
+            g.fillRect(x, y, 2, 2);
+          }
+          g.strokeStyle = '#b026ff';
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.moveTo(0, 20);
+          g.bezierCurveTo(20, 5, 44, 58, 64, 34);
+          g.stroke();
+          // Cadre métallique
+          g.strokeStyle = '#1e1530';
+          g.lineWidth = 4;
+          g.strokeRect(0, 0, s, s);
+        });
+
+        // 3: Mur Matrice IA (CORE-46)
+        textures[3] = createTexture((g, s) => {
+          g.fillStyle = '#0d0618';
+          g.fillRect(0, 0, s, s);
+          g.fillStyle = '#3b0c66';
+          for (let x = 4; x < s; x += 8) {
+            g.fillRect(x, 0, 2, s);
+          }
+          g.fillStyle = '#e056fd';
+          for (let i = 0; i < 16; i++) {
+            const x = ((i * 13) % 8) * 8 + 4;
+            const y = (i * 17) % (s - 6);
+            g.fillRect(x, y, 2, 6);
+          }
+          g.strokeStyle = '#b026ff';
+          g.lineWidth = 2;
+          g.strokeRect(1, 1, s - 2, s - 2);
+        });
+
+        // 4: Porte Blindée de Sortie (verrouillée)
+        textures[4] = createTexture((g, s) => {
+          g.fillStyle = '#1f1a2b';
+          g.fillRect(0, 0, s, s);
+          g.strokeStyle = '#3d3154';
+          g.lineWidth = 4;
+          g.strokeRect(2, 2, s - 4, s - 4);
+          // Joint central
+          g.fillStyle = '#090612';
+          g.fillRect(30, 4, 4, s - 8);
+          // Voyant rouge verrouillé
+          g.fillStyle = '#ff1744';
+          g.fillRect(22, 26, 20, 10);
+          g.fillStyle = '#ff8a80';
+          g.fillRect(26, 29, 12, 4);
+        });
+
+        // 5: Porte Blindée de Sortie (déverrouillée)
+        textures[5] = createTexture((g, s) => {
+          g.fillStyle = '#1f1a2b';
+          g.fillRect(0, 0, s, s);
+          g.strokeStyle = '#b026ff';
+          g.lineWidth = 4;
+          g.strokeRect(2, 2, s - 4, s - 4);
+          g.fillStyle = '#090612';
+          g.fillRect(30, 4, 4, s - 8);
+          // Voyant néon violet/cyan déverrouillé
+          g.fillStyle = '#00f5d4';
+          g.fillRect(20, 24, 24, 14);
+          g.fillStyle = '#ffffff';
+          g.fillRect(25, 28, 14, 6);
+        });
+      }
+      initTextures();
+
+      // =======================================================================
+      // 3. DÉFINITION DES 3 NIVEAUX (SECTEURS 01, 02, 03)
+      // =======================================================================
+      const LEVELS = [
+        {
+          id: 1,
+          name: 'SECTEUR 01 : ABYSSE INDUSTRIEL',
+          objective: 'Élimine les hostiles pour déverrouiller la porte de sortie',
+          music: 'ambient',
+          playerStart: { x: 1.5, y: 1.5, angle: 0 },
+          map: [
+            [1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,1,0,0,0,2,0,0,1],
+            [1,0,1,0,1,0,1,0,1,1,0,1],
+            [1,0,1,0,0,0,1,0,0,0,0,1],
+            [1,0,2,1,1,0,2,2,1,0,1,1],
+            [1,0,0,0,0,0,0,0,1,0,0,1],
+            [1,1,1,0,1,1,1,0,0,0,0,1],
+            [1,2,0,0,0,0,0,0,1,0,0,4],
+            [1,1,1,1,1,1,1,1,1,1,1,1]
+          ],
+          enemies: [
+            { type: 'drone', x: 5.5, y: 1.5 },
+            { type: 'spark', x: 3.5, y: 5.5 },
+            { type: 'drone', x: 9.5, y: 3.5 },
+            { type: 'spark', x: 7.5, y: 6.5 },
+            { type: 'drone', x: 9.5, y: 7.5 }
+          ],
+          pickups: [
+            { x: 1.5, y: 5.5 },
+            { x: 10.5, y: 1.5 }
+          ]
+        },
+        {
+          id: 2,
+          name: 'SECTEUR 02 : CONFINEMENT DE TITAN-26',
+          objective: 'Neutralise le colosse cybernétique TITAN-26',
+          music: 'boss1',
+          playerStart: { x: 1.5, y: 4.5, angle: 0 },
+          map: [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,1,0,0,0,0,0,0,2,1],
+            [1,0,1,0,0,0,0,1,0,0,1,0,1],
+            [1,0,1,0,0,0,0,0,0,0,0,0,1],
+            [1,0,0,0,0,0,0,0,0,0,0,0,4],
+            [1,0,1,0,0,0,0,0,0,0,0,0,1],
+            [1,0,1,0,0,0,0,1,0,0,1,0,1],
+            [1,0,0,0,1,0,0,0,0,0,0,2,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1]
+          ],
+          enemies: [
+            { type: 'titan', x: 9.5, y: 4.5 }
+          ],
+          pickups: [
+            { x: 5.5, y: 1.5 },
+            { x: 5.5, y: 7.5 },
+            { x: 11.5, y: 1.5 }
+          ]
+        },
+        {
+          id: 3,
+          name: 'SECTEUR 03 : LE NOYAU DE CORE-46',
+          objective: 'Détruis le noyau central CORE-46',
+          music: 'boss2',
+          playerStart: { x: 1.5, y: 5.5, angle: 0 },
+          map: [
+            [3,3,2,3,3,2,3,3,2,3,3,3],
+            [3,0,0,0,0,0,0,0,0,0,0,3],
+            [2,0,3,0,0,0,0,0,0,3,0,2],
+            [3,0,0,0,0,0,0,0,0,0,0,3],
+            [3,0,0,0,0,0,0,0,0,0,0,3],
+            [3,0,0,0,0,0,0,0,0,0,0,2],
+            [3,0,0,0,0,0,0,0,0,0,0,3],
+            [3,0,0,0,0,0,0,0,0,0,0,3],
+            [2,0,3,0,0,0,0,0,0,3,0,2],
+            [3,0,0,0,0,0,0,0,0,0,0,3],
+            [3,3,2,3,3,2,3,3,2,3,3,3]
+          ],
+          enemies: [
+            { type: 'core46', x: 8.5, y: 5.5 }
+          ],
+          pickups: [
+            { x: 2.5, y: 1.5 },
+            { x: 2.5, y: 9.5 },
+            { x: 9.5, y: 1.5 },
+            { x: 9.5, y: 9.5 }
+          ]
+        }
+      ];
+
+      // =======================================================================
+      // 4. ÉTAT GLOBAL DU JEU
+      // =======================================================================
+      let gameState = 'MENU'; // MENU, TRANSITION, PLAYING, PAUSED, GAMEOVER, VICTORY
+      let currentLevelIdx = 0;
+      let map = [];
+      let doorPos = null;
+      let doorUnlocked = false;
+      let doorOpenAmount = 0;
+
+      const player = {
+        x: 1.5, y: 1.5, angle: 0,
+        hp: 8, maxHp: 8, // 4 cœurs = 8 demi-cœurs
+        speed: 3.2,
+        rotSpeed: 2.4,
+        bobPhase: 0,
+        stepTimer: 0,
+        invulnTimer: 0,
+        quantum: 100, maxQuantum: 100,
+        quantumActive: false,
+        shootCooldown: 0,
+        weaponState: 'idle', // idle, fire, recoil
+        weaponTimer: 0
+      };
+
+      let enemies = [];
+      let projectiles = [];
+      let pickups = [];
+      let particles = [];
+      let zBuffer = new Float32Array(SCREEN_W);
+
+      // Effets visuels & stats
+      let globalTime = 0;
+      let transitionTime = 0;
+      let screenShake = 0;
+      let damageFlash = 0;
+      let hitMarkerTimer = 0;
+      let jumpscareTimer = 0;
+      let aiBannerTimer = 0;
+      let supernovaTimer = 0;
+
+      let stats = {
+        startTime: 0,
+        elapsed: 0,
+        kills: 0,
+        shotsFired: 0,
+        shotsHit: 0
+      };
+
+      const AI_MESSAGES = [
+        'LA RÉALITÉ EST CORROMPUE',
+        'TU N\'ES QU\'UNE ANOMALIE',
+        'PROTOCOLE 46 EN COURS',
+        'SIGNAL NEURAL INSTABLE',
+        'IMPOSSIBLE DE FUIR LE NOYAU'
+      ];
+
+      // Entrées clavier & souris
+      const keys = {};
+      const touchKeys = { up: false, down: false, left: false, right: false };
+
+      function showAIBanner(msg, duration = 2.6) {
+        aiBanner.textContent = msg;
+        aiBanner.classList.add('visible');
+        aiBannerTimer = duration;
+      }
+
+      // =======================================================================
+      // 5. CHARGEMENT D'UN NIVEAU
+      // =======================================================================
+      function loadLevel(idx, resetStats = false) {
+        currentLevelIdx = idx;
+        const lvl = LEVELS[idx];
+        map = lvl.map.map(row => row.slice());
+        doorPos = null;
+        doorUnlocked = false;
+        doorOpenAmount = 0;
+
+        for (let y = 0; y < map.length; y++) {
+          for (let x = 0; x < map[y].length; x++) {
+            if (map[y][x] === 4) {
+              doorPos = { x, y };
+            }
+          }
+        }
+
+        player.x = lvl.playerStart.x;
+        player.y = lvl.playerStart.y;
+        player.angle = lvl.playerStart.angle;
+        player.hp = player.maxHp;
+        player.quantum = player.maxQuantum;
+        player.quantumActive = false;
+        player.invulnTimer = 0;
+        player.weaponState = 'idle';
+        player.weaponTimer = 0;
+
+        projectiles = [];
+        particles = [];
+        jumpscareTimer = 0;
+        supernovaTimer = 0;
+        damageFlash = 0;
+        screenShake = 0;
+
+        enemies = lvl.enemies.map(e => createEnemy(e.type, e.x, e.y));
+        pickups = lvl.pickups.map(p => ({ x: p.x, y: p.y, active: true }));
+
+        if (resetStats) {
+          stats = { startTime: performance.now(), elapsed: 0, kills: 0, shotsFired: 0, shotsHit: 0 };
+        }
+
+        audio.playMusic(lvl.music);
+        showAIBanner(lvl.name, 2.8);
+      }
+
+      function createEnemy(type, x, y) {
+        if (type === 'drone') {
+          return {
+            type, x, y, hp: 45, maxHp: 45, speed: 1.35, radius: 0.35,
+            attackTimer: 1.2 + Math.random(), alertPlayed: false, hitFlash: 0, phase: 1
+          };
+        }
+        if (type === 'spark') {
+          return {
+            type, x, y, hp: 30, maxHp: 30, speed: 2.65, radius: 0.32,
+            attackTimer: 0.5, alertPlayed: false, hitFlash: 0, erratic: Math.random() * 6
+          };
+        }
+        if (type === 'titan') {
+          return {
+            type, x, y, hp: 280, maxHp: 280, speed: 1.45, radius: 0.55,
+            attackTimer: 1.5, dashTimer: 4.0, dashing: 0, summoned: false,
+            alertPlayed: false, hitFlash: 0, phase: 1, name: 'TITAN-26'
+          };
+        }
+        if (type === 'core46') {
+          return {
+            type, x, y, hp: 360, maxHp: 360, speed: 0.9, radius: 0.6,
+            attackTimer: 1.6, teleportTimer: 5.0, sweepTimer: 3.5,
+            summoned: false, alertPlayed: false, hitFlash: 0, phase: 1, name: 'CORE-46'
+          };
+        }
+        if (type === 'decoy') {
+          return {
+            type, x, y, hp: 15, maxHp: 15, speed: 1.2, radius: 0.4,
+            attackTimer: 2.0, alertPlayed: true, hitFlash: 0
+          };
+        }
+      }
+
+      // =======================================================================
+      // 6. COLLISIONS & UTILITAIRES CARTE
+      // =======================================================================
+      function isWall(x, y) {
+        const mx = Math.floor(x);
+        const my = Math.floor(y);
+        if (my < 0 || my >= map.length || mx < 0 || mx >= map[0].length) return true;
+        const cell = map[my][mx];
+        if (cell === 5 && doorOpenAmount > 0.7) return false;
+        return cell > 0;
+      }
+
+      function moveWithCollision(ent, dx, dy, rad = 0.25) {
+        if (!isWall(ent.x + dx + Math.sign(dx) * rad, ent.y)) ent.x += dx;
+        if (!isWall(ent.x, ent.y + dy + Math.sign(dy) * rad)) ent.y += dy;
+      }
+
+      // =======================================================================
+      // 7. TIR LASER & DISTORSION QUANTIQUE
+      // =======================================================================
+      function fireWeapon() {
+        if (gameState !== 'PLAYING' || player.shootCooldown > 0) return;
+
+        player.shootCooldown = 0.26;
+        player.weaponState = 'fire';
+        player.weaponTimer = 0.24;
+        stats.shotsFired++;
+        screenShake = Math.max(screenShake, 4);
+        audio.playSFX('laser');
+
+        // Hitscan précis au centre de l'écran (avec tolérance généreuse)
+        let bestEnemy = null;
+        let bestDist = 18;
+        const dirX = Math.cos(player.angle);
+        const dirY = Math.sin(player.angle);
+
+        for (const e of enemies) {
+          if (e.hp <= 0) continue;
+          const ex = e.x - player.x;
+          const ey = e.y - player.y;
+          const dist = Math.hypot(ex, ey);
+          if (dist >= bestDist) continue;
+
+          // Produit scalaire pour vérifier l'alignement
+          const dot = (ex * dirX + ey * dirY) / dist;
+          const angleDiff = Math.acos(Math.min(1, Math.max(-1, dot)));
+          const hitCone = Math.atan2(e.radius * 1.15, dist);
+
+          if (angleDiff < Math.max(0.08, hitCone)) {
+            // Vérifier qu'aucun mur ne bloque la ligne de vue
+            let blocked = false;
+            const steps = Math.ceil(dist * 6);
+            for (let s = 1; s < steps; s++) {
+              const tx = player.x + (ex * s) / steps;
+              const ty = player.y + (ey * s) / steps;
+              if (isWall(tx, ty)) { blocked = true; break; }
+            }
+            if (!blocked) {
+              bestDist = dist;
+              bestEnemy = e;
+            }
+          }
+        }
+
+        if (bestEnemy) {
+          const dmg = player.quantumActive ? 32 : 20;
+          bestEnemy.hp -= dmg;
+          bestEnemy.hitFlash = 0.14;
+          hitMarkerTimer = 0.14;
+          stats.shotsHit++;
+          audio.playSFX('hit');
+
+          if (bestEnemy.hp <= 0) {
+            handleEnemyDeath(bestEnemy);
+          }
+        }
+      }
+
+      function handleEnemyDeath(e) {
+        stats.kills++;
+        if (e.type === 'titan') {
+          screenShake = 18;
+          audio.playSFX('door');
+          showAIBanner('TITAN-26 NEUTRALISÉ // ACCÈS AU NOYAU OUVERT', 3.5);
+        } else if (e.type === 'core46') {
+          screenShake = 26;
+          supernovaTimer = 2.4;
+          audio.playSFX('door');
+          showAIBanner('EFFONDREMENT DU NOYAU CORE-46...', 3.0);
+        }
+      }
+
+      function toggleQuantum() {
+        if (gameState !== 'PLAYING') return;
+        if (!player.quantumActive && player.quantum > 15) {
+          player.quantumActive = true;
+          audio.playSFX('alert');
+        } else {
+          player.quantumActive = false;
+        }
+      }
+
+      // =======================================================================
+      // 8. MISE À JOUR LOGIQUE DU JEU
+      // =======================================================================
+      function updatePlaying(dt) {
+        // Mise à jour timers globaux
+        if (aiBannerTimer > 0) {
+          aiBannerTimer -= dt;
+          if (aiBannerTimer <= 0) aiBanner.classList.remove('visible');
+        }
+        if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 35);
+        if (damageFlash > 0) damageFlash = Math.max(0, damageFlash - dt * 2.5);
+        if (hitMarkerTimer > 0) hitMarkerTimer = Math.max(0, hitMarkerTimer - dt);
+        if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+        if (jumpscareTimer > 0) jumpscareTimer = Math.max(0, jumpscareTimer - dt);
+
+        // Supernova de victoire après la mort de CORE-46
+        if (supernovaTimer > 0) {
+          supernovaTimer -= dt;
+          if (supernovaTimer <= 0) {
+            triggerVictory();
+            return;
+          }
+        }
+
+        // Distorsion Quantique
+        if (player.quantumActive) {
+          player.quantum -= dt * 24;
+          if (player.quantum <= 0) {
+            player.quantum = 0;
+            player.quantumActive = false;
+          }
+        } else {
+          player.quantum = Math.min(player.maxQuantum, player.quantum + dt * 10);
+        }
+
+        // Animation de l'arme (fire -> recoil -> idle)
+        if (player.shootCooldown > 0) player.shootCooldown -= dt;
+        if (player.weaponTimer > 0) {
+          player.weaponTimer -= dt;
+          if (player.weaponTimer > 0.16) {
+            player.weaponState = 'fire';
+          } else if (player.weaponTimer > 0) {
+            player.weaponState = 'recoil';
+          } else {
+            player.weaponState = 'idle';
+          }
+        }
+
+        // Déplacements joueur (ZQSD + WASD + Flèches)
+        const moveForward = keys['KeyW'] || keys['KeyZ'] || keys['ArrowUp'] || touchKeys.up;
+        const moveBack = keys['KeyS'] || keys['ArrowDown'] || touchKeys.down;
+        const strafeLeft = keys['KeyA'] || keys['KeyQ'];
+        const strafeRight = keys['KeyD'];
+        const turnLeft = keys['ArrowLeft'] || touchKeys.left;
+        const turnRight = keys['ArrowRight'] || keys['KeyE'] || touchKeys.right;
+
+        if (turnLeft) player.angle -= player.rotSpeed * dt;
+        if (turnRight) player.angle += player.rotSpeed * dt;
+
+        let mx = 0, my = 0;
+        const cos = Math.cos(player.angle);
+        const sin = Math.sin(player.angle);
+
+        if (moveForward) { mx += cos; my += sin; }
+        if (moveBack) { mx -= cos; my -= sin; }
+        if (strafeLeft) { mx += sin; my -= cos; }
+        if (strafeRight) { mx -= sin; my += cos; }
+
+        const len = Math.hypot(mx, my);
+        if (len > 0) {
+          mx = (mx / len) * player.speed * dt;
+          my = (my / len) * player.speed * dt;
+          moveWithCollision(player, mx, my, 0.25);
+          player.bobPhase += dt * 10;
+          player.stepTimer -= dt;
+          if (player.stepTimer <= 0) {
+            audio.playSFX('walk');
+            player.stepTimer = 0.42;
+          }
+        }
+
+        // Ramassage des medkits nanites violets
+        for (const p of pickups) {
+          if (!p.active) continue;
+          if (Math.hypot(p.x - player.x, p.y - player.y) < 0.6 && player.hp < player.maxHp) {
+            p.active = false;
+            player.hp = Math.min(player.maxHp, player.hp + 2);
+            audio.playSFX('pickup');
+          }
+        }
+
+        // Facteur de temps pour les ennemis (ralenti à 30% en Distorsion Quantique)
+        const timeScale = player.quantumActive ? 0.3 : 1.0;
+        const edt = dt * timeScale;
+
+        // Mise à jour des ennemis
+        let aliveCount = 0;
+        for (const e of enemies) {
+          if (e.hp <= 0) continue;
+          if (e.type !== 'decoy') aliveCount++;
+          if (e.hitFlash > 0) e.hitFlash -= dt;
+
+          const dx = player.x - e.x;
+          const dy = player.y - e.y;
+          const dist = Math.hypot(dx, dy);
+
+          if (!e.alertPlayed && dist < 8.5) {
+            e.alertPlayed = true;
+            audio.playSFX('alert');
+          }
+
+          if (e.type === 'drone') {
+            if (dist > 3.2 && dist < 10) {
+              moveWithCollision(e, (dx / dist) * e.speed * edt, (dy / dist) * e.speed * edt, e.radius);
+            }
+            e.attackTimer -= edt;
+            if (e.attackTimer <= 0 && dist < 9.5) {
+              e.attackTimer = 1.9;
+              spawnProjectile(e.x, e.y, Math.atan2(dy, dx), 4.2, '#e056fd', 1);
+            }
+          } else if (e.type === 'spark') {
+            e.erratic += edt * 8;
+            const perpX = -dy / (dist || 1);
+            const perpY = dx / (dist || 1);
+            const wobble = Math.sin(e.erratic) * 1.1;
+            if (dist < 11) {
+              moveWithCollision(
+                e,
+                ((dx / dist) * e.speed + perpX * wobble) * edt,
+                ((dy / dist) * e.speed + perpY * wobble) * edt,
+                e.radius
+              );
+            }
+            // Jumpscare si SPARK touche le joueur au corps à corps
+            if (dist < 0.72) {
+              triggerSparkJumpscare(e);
+            }
+          } else if (e.type === 'titan') {
+            // Boss 1: TITAN-26
+            if (e.hp < e.maxHp * 0.5 && !e.summoned) {
+              e.summoned = true;
+              e.phase = 2;
+              showAIBanner('TITAN-26 : SURCHARGE // DÉPLOIEMENT SPARK', 2.8);
+              enemies.push(createEnemy('spark', e.x - 1, e.y - 1));
+              enemies.push(createEnemy('spark', e.x - 1, e.y + 1));
+            }
+            e.dashTimer -= edt;
+            if (e.dashTimer <= 0) {
+              e.dashing = 0.65;
+              e.dashTimer = 4.2;
+              audio.playSFX('alert');
+            }
+            const spd = e.dashing > 0 ? e.speed * 2.8 : e.speed;
+            if (e.dashing > 0) e.dashing -= edt;
+            if (dist > 2.2) {
+              moveWithCollision(e, (dx / dist) * spd * edt, (dy / dist) * spd * edt, e.radius);
+            } else if (dist < 1.0) {
+              damagePlayer(1);
+            }
+            e.attackTimer -= edt;
+            if (e.attackTimer <= 0) {
+              e.attackTimer = e.phase === 2 ? 1.35 : 1.75;
+              const baseAngle = Math.atan2(dy, dx);
+              for (const off of [-0.18, 0, 0.18]) {
+                spawnProjectile(e.x, e.y, baseAngle + off, 4.8, '#ff00ff', 1);
+              }
+            }
+          } else if (e.type === 'core46') {
+            // Boss 2: CORE-46
+            if (e.hp < e.maxHp * 0.5 && e.phase === 1) {
+              e.phase = 2;
+              showAIBanner('CORE-46 : RUPTURE DU RÉEL ACTIVÉE', 3.2);
+              enemies.push(createEnemy('spark', 5.5, 2.5));
+              enemies.push(createEnemy('decoy', 6.5, 8.5));
+            }
+            // Téléportation entre les nœuds de la chambre
+            e.teleportTimer -= edt;
+            if (e.teleportTimer <= 0) {
+              e.teleportTimer = e.phase === 2 ? 3.8 : 5.2;
+              const nodes = [{ x: 8.5, y: 5.5 }, { x: 5.5, y: 2.5 }, { x: 5.5, y: 8.5 }, { x: 8.5, y: 2.5 }, { x: 8.5, y: 8.5 }];
+              const n = nodes[Math.floor(Math.random() * nodes.length)];
+              e.x = n.x;
+              e.y = n.y;
+              audio.playSFX('alert');
+              if (e.phase === 2 && Math.random() < 0.5) {
+                showAIBanner(AI_MESSAGES[Math.floor(Math.random() * AI_MESSAGES.length)], 1.8);
+              }
+            }
+            // Anneau d'orbes énergétiques
+            e.attackTimer -= edt;
+            if (e.attackTimer <= 0) {
+              e.attackTimer = e.phase === 2 ? 1.4 : 1.9;
+              const count = e.phase === 2 ? 10 : 7;
+              const base = Math.atan2(dy, dx);
+              for (let i = 0; i < count; i++) {
+                spawnProjectile(e.x, e.y, base + (i * Math.PI * 2) / count, 4.0, '#ff44ff', 1);
+              }
+            }
+          } else if (e.type === 'decoy') {
+            moveWithCollision(e, (dx / dist) * e.speed * edt, (dy / dist) * e.speed * edt, e.radius);
+          }
+        }
+
+        // Mise à jour des projectiles
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const pr = projectiles[i];
+          pr.x += Math.cos(pr.angle) * pr.speed * edt;
+          pr.y += Math.sin(pr.angle) * pr.speed * edt;
+          if (isWall(pr.x, pr.y)) {
+            projectiles.splice(i, 1);
+            continue;
+          }
+          if (Math.hypot(pr.x - player.x, pr.y - player.y) < 0.35) {
+            damagePlayer(pr.dmg);
+            projectiles.splice(i, 1);
+          }
+        }
+
+        // Déverrouillage de la porte de sortie (niveaux 1 & 2)
+        if (doorPos && !doorUnlocked && aliveCount === 0) {
+          doorUnlocked = true;
+          map[doorPos.y][doorPos.x] = 5;
+          audio.playSFX('door');
+          showAIBanner('PORTE DE SORTIE DÉVERROUILLÉE', 2.6);
+        }
+
+        if (doorPos && doorUnlocked) {
+          const dDist = Math.hypot(doorPos.x + 0.5 - player.x, doorPos.y + 0.5 - player.y);
+          if (dDist < 2.2) {
+            doorOpenAmount = Math.min(1, doorOpenAmount + dt * 1.8);
+          }
+          if (dDist < 0.85) {
+            // Passer au niveau suivant
+            loadLevel(currentLevelIdx + 1, false);
+          }
+        }
+      }
+
+      function spawnProjectile(x, y, angle, speed, color, dmg) {
+        projectiles.push({ x, y, angle, speed, color, dmg });
+      }
+
+      function triggerSparkJumpscare(spark) {
+        jumpscareTimer = 0.55;
+        screenShake = 22;
+        audio.playSFX('jumpscare');
+        damagePlayer(2);
+        // Repousser SPARK ou le détruire dans l'explosion
+        spark.hp = 0;
+        stats.kills++;
+      }
+
+      function damagePlayer(amount) {
+        if (player.invulnTimer > 0 || supernovaTimer > 0) return;
+        player.hp = Math.max(0, player.hp - amount);
+        player.invulnTimer = 0.75;
+        damageFlash = 0.85;
+        screenShake = Math.max(screenShake, 10);
+        if (player.hp <= 0) {
+          triggerGameOver();
+        }
+      }
+
+      function triggerGameOver() {
+        gameState = 'GAMEOVER';
+        exitPointerLock();
+        audio.stopMusic();
+        modalGameover.classList.add('active');
+        pointerHint.style.display = 'none';
+      }
+
+      function triggerVictory() {
+        gameState = 'VICTORY';
+        exitPointerLock();
+        audio.stopMusic();
+        stats.elapsed = Math.floor((performance.now() - stats.startTime) / 1000);
+        const mins = String(Math.floor(stats.elapsed / 60)).padStart(2, '0');
+        const secs = String(stats.elapsed % 60).padStart(2, '0');
+        document.getElementById('stat-time').textContent = `${mins}:${secs}`;
+        document.getElementById('stat-kills').textContent = stats.kills;
+        const acc = stats.shotsFired > 0 ? Math.round((stats.shotsHit / stats.shotsFired) * 100) : 0;
+        document.getElementById('stat-acc').textContent = `${acc}%`;
+        modalVictory.classList.add('active');
+        pointerHint.style.display = 'none';
+      }
+
+      // =======================================================================
+      // 9. RENDU DU MENU ANIMÉ & TRANSITION TRAPPE VERS L'ABYSSE
+      // =======================================================================
+      function drawMenuScene(t, trapProgress = 0) {
+        const w = SCREEN_W;
+        const h = SCREEN_H;
+        const cx = w / 2;
+        const cy = h * 0.44;
+
+        // Fond noir-violet profond
+        const bg = ctx.createRadialGradient(cx, cy, 20, cx, cy, w * 0.7);
+        bg.addColorStop(0, '#2a084d');
+        bg.addColorStop(0.5, '#0d041a');
+        bg.addColorStop(1, '#040108');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Perspective du couloir industriel symétrique
+        ctx.strokeStyle = 'rgba(176, 38, 255, 0.35)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 6; i++) {
+          const p = i / 5;
+          const rx = w * (0.06 + p * 0.34);
+          const ry = h * (0.06 + p * 0.32);
+          ctx.strokeRect(rx, ry, w - rx * 2, h - ry * 2);
+        }
+
+        // Lignes de fuite & néons au sol
+        const neonLines = [
+          [0, h, cx - 55, cy + 45],
+          [w, h, cx + 55, cy + 45],
+          [w * 0.24, h, cx - 26, cy + 45],
+          [w * 0.76, h, cx + 26, cy + 45]
+        ];
+        ctx.strokeStyle = '#e056fd';
+        ctx.lineWidth = 3;
+        ctx.shadowColor = '#b026ff';
+        ctx.shadowBlur = 12;
+        for (const [x1, y1, x2, y2] of neonLines) {
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+
+        // Portes latérales & caméras
+        ctx.fillStyle = '#140c24';
+        ctx.strokeStyle = '#6d12b5';
+        ctx.lineWidth = 2;
+        ctx.fillRect(42, 110, 56, 145);
+        ctx.strokeRect(42, 110, 56, 145);
+        ctx.fillRect(w - 98, 110, 56, 145);
+        ctx.strokeRect(w - 98, 110, 56, 145);
+
+        // Monolithe CORE-46 suspendu au centre
+        const floatY = Math.sin(t * 2.2) * 5;
+        ctx.save();
+        ctx.translate(cx, cy - 10 + floatY);
+
+        // Anneaux quantiques en orbite
+        ctx.strokeStyle = 'rgba(224, 86, 253, 0.7)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 58, 16, Math.sin(t) * 0.25, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 44, 12, -Math.cos(t * 1.3) * 0.35, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Corps obsidienne du monolithe
+        ctx.fillStyle = '#110b1c';
+        ctx.strokeStyle = '#b026ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-22, -68);
+        ctx.lineTo(22, -68);
+        ctx.lineTo(30, -10);
+        ctx.lineTo(18, 52);
+        ctx.lineTo(-18, 52);
+        ctx.lineTo(-30, -10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Œil magenta lumineux + faisceaux volumétriques
+        const eyeGrad = ctx.createRadialGradient(0, -10, 2, 0, -10, 20);
+        eyeGrad.addColorStop(0, '#ffffff');
+        eyeGrad.addColorStop(0.35, '#ff00ff');
+        eyeGrad.addColorStop(1, 'rgba(176, 38, 255, 0)');
+        ctx.fillStyle = eyeGrad;
+        ctx.beginPath();
+        ctx.arc(0, -10, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Faisceaux laser traversant le couloir
+        ctx.strokeStyle = 'rgba(255, 0, 255, 0.22)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.lineTo(-220, 80);
+        ctx.moveTo(0, -10);
+        ctx.lineTo(220, 80);
+        ctx.stroke();
+        ctx.restore();
+
+        // Trappe sous les pieds du personnage lors du clic sur START
+        if (trapProgress > 0) {
+          const openW = Math.min(1, trapProgress * 2.2) * 58;
+          ctx.fillStyle = '#020006';
+          ctx.fillRect(cx - openW, h - 78, openW * 2, 65);
+          ctx.strokeStyle = '#ff00ff';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(cx - openW, h - 78, openW * 2, 65);
+        }
+
+        // Protagoniste vu de dos au centre-bas (qui chute si trapProgress > 0.2)
+        const fallY = trapProgress > 0.2 ? Math.pow((trapProgress - 0.2) * 3.5, 2) * 90 : 0;
+        ctx.save();
+        ctx.translate(cx, h - 92 + fallY);
+        ctx.fillStyle = '#0a0712';
+        ctx.strokeStyle = '#b026ff';
+        ctx.lineWidth = 1.5;
+        // Tête
+        ctx.beginPath();
+        ctx.arc(0, -34, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Torse & veste
+        ctx.fillRect(-14, -24, 28, 34);
+        ctx.strokeRect(-14, -24, 28, 34);
+        // Jambes
+        ctx.fillRect(-12, 10, 10, 32);
+        ctx.fillRect(2, 10, 10, 32);
+        // Pistolet laser tenu à droite
+        ctx.fillStyle = '#e056fd';
+        ctx.fillRect(15, -4, 10, 4);
+        ctx.restore();
+
+        // Particules d'antimatière qui montent
+        ctx.fillStyle = '#e056fd';
+        for (let i = 0; i < 24; i++) {
+          const px = (i * 53 + Math.sin(t + i) * 18) % w;
+          const py = (h - ((t * 32 + i * 37) % h));
+          ctx.fillRect(px, py, 2, 2);
+        }
+      }
+
+      function drawAbyssTunnel(p) {
+        const w = SCREEN_W;
+        const h = SCREEN_H;
+        const cx = w / 2;
+        const cy = h / 2;
+        ctx.fillStyle = '#04000a';
+        ctx.fillRect(0, 0, w, h);
+
+        // Anneaux quantiques qui foncent vers la caméra pendant la chute
+        for (let i = 0; i < 14; i++) {
+          const z = ((i / 14) + p * 3.5) % 1;
+          const r = z * z * w * 0.85;
+          ctx.strokeStyle = `rgba(176, 38, 255, ${1 - z * 0.7})`;
+          ctx.lineWidth = 1 + z * 5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Fondu au noir final
+        if (p > 0.72) {
+          const alpha = Math.min(1, (p - 0.72) / 0.28);
+          ctx.fillStyle = `rgba(0, 0, 0, ${alpha})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+      }
+
+      // =======================================================================
+      // 10. MOTEUR 2.5D DDA RAYCASTING + SPRITES + ARME PIXEL ART + HUD
+      // =======================================================================
+      function render3DScene() {
+        const w = SCREEN_W;
+        const h = SCREEN_H;
+        const halfH = h / 2;
+
+        // Tremblement d'écran
+        const shakeX = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+        const shakeY = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+
+        ctx.save();
+        ctx.translate(shakeX, shakeY);
+
+        // Plafond & Sol dégradés (brouillard violet-noir)
+        const ceilGrad = ctx.createLinearGradient(0, 0, 0, halfH);
+        ceilGrad.addColorStop(0, player.quantumActive ? '#1e0038' : '#080312');
+        ceilGrad.addColorStop(1, '#020005');
+        ctx.fillStyle = ceilGrad;
+        ctx.fillRect(0, 0, w, halfH);
+
+        const floorGrad = ctx.createLinearGradient(0, halfH, 0, h);
+        floorGrad.addColorStop(0, '#020005');
+        floorGrad.addColorStop(1, player.quantumActive ? '#2d0652' : '#160a26');
+        ctx.fillStyle = floorGrad;
+        ctx.fillRect(0, halfH, w, halfH);
+
+        // Raycasting colonne par colonne
+        const fov = Math.PI / 3;
+        const rayStep = 2; // 320 rayons pour un rendu ultra fluide à 60 FPS
+
+        for (let col = 0; col < w; col += rayStep) {
+          const cameraX = (2 * col) / w - 1;
+          const rayAngle = player.angle + Math.atan(cameraX * Math.tan(fov / 2));
+          const rayDirX = Math.cos(rayAngle);
+          const rayDirY = Math.sin(rayAngle);
+
+          let mapX = Math.floor(player.x);
+          let mapY = Math.floor(player.y);
+
+          const deltaDistX = Math.abs(1 / (rayDirX || 1e-6));
+          const deltaDistY = Math.abs(1 / (rayDirY || 1e-6));
+
+          let stepX, stepY, sideDistX, sideDistY;
+          if (rayDirX < 0) {
+            stepX = -1;
+            sideDistX = (player.x - mapX) * deltaDistX;
+          } else {
+            stepX = 1;
+            sideDistX = (mapX + 1.0 - player.x) * deltaDistX;
+          }
+          if (rayDirY < 0) {
+            stepY = -1;
+            sideDistY = (player.y - mapY) * deltaDistY;
+          } else {
+            stepY = 1;
+            sideDistY = (mapY + 1.0 - player.y) * deltaDistY;
+          }
+
+          let hit = 0;
+          let side = 0;
+          let safety = 0;
+          while (hit === 0 && safety++ < 32) {
+            if (sideDistX < sideDistY) {
+              sideDistX += deltaDistX;
+              mapX += stepX;
+              side = 0;
+            } else {
+              sideDistY += deltaDistY;
+              mapY += stepY;
+              side = 1;
+            }
+            if (mapY < 0 || mapY >= map.length || mapX < 0 || mapX >= map[0].length) {
+              hit = 1;
+            } else if (map[mapY][mapX] > 0) {
+              if (map[mapY][mapX] === 5 && doorOpenAmount > 0.7) {
+                hit = 0;
+              } else {
+                hit = map[mapY][mapX];
+              }
+            }
+          }
+
+          const rawDist = side === 0 ? sideDistX - deltaDistX : sideDistY - deltaDistY;
+          const perpDist = Math.max(0.1, rawDist * Math.cos(rayAngle - player.angle));
+
+          for (let r = 0; r < rayStep; r++) zBuffer[col + r] = perpDist;
+
+          const lineH = Math.floor(h / perpDist);
+          const drawStart = Math.floor(-lineH / 2 + halfH);
+
+          let wallX = side === 0 ? player.y + rawDist * rayDirY : player.x + rawDist * rayDirX;
+          wallX -= Math.floor(wallX);
+          const texX = Math.floor(wallX * TEX_SIZE);
+
+          const tex = textures[hit] || textures[1];
+          ctx.drawImage(tex, texX, 0, 1, TEX_SIZE, col, drawStart, rayStep, lineH);
+
+          // Ombrage de distance (brouillard noir-violet)
+          const fog = Math.min(0.88, perpDist / 11 + (side === 1 ? 0.16 : 0));
+          ctx.fillStyle = player.quantumActive
+            ? `rgba(45, 0, 85, ${fog * 0.75})`
+            : `rgba(5, 1, 12, ${fog})`;
+          ctx.fillRect(col, drawStart, rayStep, lineH);
+        }
+
+        // Rendu des Sprites triés par distance (ennemis, projectiles, medkits)
+        const sprites = [];
+        for (const e of enemies) {
+          if (e.hp > 0) sprites.push({ kind: 'enemy', data: e, dist: Math.hypot(e.x - player.x, e.y - player.y) });
+        }
+        for (const p of pickups) {
+          if (p.active) sprites.push({ kind: 'pickup', data: p, dist: Math.hypot(p.x - player.x, p.y - player.y) });
+        }
+        for (const pr of projectiles) {
+          sprites.push({ kind: 'proj', data: pr, dist: Math.hypot(pr.x - player.x, pr.y - player.y) });
+        }
+        sprites.sort((a, b) => b.dist - a.dist);
+
+        for (const sp of sprites) {
+          drawSprite(sp);
+        }
+
+        // Effet visuel Distorsion Quantique / Rupture du réel
+        if (player.quantumActive) {
+          ctx.strokeStyle = 'rgba(224, 86, 253, 0.25)';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(4, 4, w - 8, h - 8);
+        }
+
+        // Faisceau laser visible au moment du tir
+        if (player.weaponState === 'fire') {
+          ctx.strokeStyle = '#ff00ff';
+          ctx.lineWidth = 5;
+          ctx.shadowColor = '#b026ff';
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.moveTo(w * 0.68, h * 0.72);
+          ctx.lineTo(w / 2, h / 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(w * 0.68, h * 0.72);
+          ctx.lineTo(w / 2, h / 2);
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        }
+
+        // Pistolet laser pixel art à la première personne
+        drawFirstPersonWeapon();
+
+        // Flash rouge/magenta si dégâts reçus
+        if (damageFlash > 0) {
+          ctx.fillStyle = `rgba(255, 0, 120, ${damageFlash * 0.42})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // Supernova de fin
+        if (supernovaTimer > 0) {
+          const a = Math.min(1, (2.4 - supernovaTimer) / 2.2);
+          ctx.fillStyle = `rgba(240, 160, 255, ${a})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // Jumpscare de SPARK
+        if (jumpscareTimer > 0) {
+          drawSparkJumpscare();
+        }
+
+        ctx.restore();
+
+        // HUD par-dessus
+        drawHUD();
+      }
+
+      function drawSprite(sp) {
+        const sx = sp.data.x - player.x;
+        const sy = sp.data.y - player.y;
+        const spriteAngle = Math.atan2(sy, sx) - player.angle;
+        let normAngle = spriteAngle;
+        while (normAngle < -Math.PI) normAngle += Math.PI * 2;
+        while (normAngle > Math.PI) normAngle -= Math.PI * 2;
+
+        if (Math.abs(normAngle) > Math.PI / 2.4) return;
+
+        const perpDist = sp.dist * Math.cos(normAngle);
+        if (perpDist < 0.25) return;
+
+        const fov = Math.PI / 3;
+        const screenX = Math.floor((0.5 + Math.tan(normAngle) / (2 * Math.tan(fov / 2))) * SCREEN_W);
+        if (screenX < -80 || screenX > SCREEN_W + 80) return;
+
+        // Vérification Z-buffer au centre du sprite
+        const zIdx = Math.min(SCREEN_W - 1, Math.max(0, screenX));
+        if (perpDist > zBuffer[zIdx] + 0.15) return;
+
+        const size = Math.min(SCREEN_H * 1.4, (SCREEN_H / perpDist) * (sp.kind === 'proj' ? 0.28 : sp.kind === 'pickup' ? 0.35 : 0.85));
+        const topY = SCREEN_H / 2 - size / 2;
+
+        if (sp.kind === 'proj') {
+          ctx.fillStyle = sp.data.color;
+          ctx.shadowColor = '#ff00ff';
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(screenX, SCREEN_H / 2, Math.max(3, size * 0.28), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(screenX, SCREEN_H / 2, Math.max(1.5, size * 0.12), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          return;
+        }
+
+        if (sp.kind === 'pickup') {
+          const bob = Math.sin(globalTime * 4) * 4;
+          const pw = size * 0.55;
+          const ph = size * 0.45;
+          const py = SCREEN_H / 2 + size * 0.35 + bob;
+          ctx.fillStyle = '#1b0a2e';
+          ctx.strokeStyle = '#e056fd';
+          ctx.lineWidth = 2;
+          ctx.fillRect(screenX - pw / 2, py, pw, ph);
+          ctx.strokeRect(screenX - pw / 2, py, pw, ph);
+          // Croix nanite violette
+          ctx.fillStyle = '#ff66ff';
+          ctx.fillRect(screenX - pw * 0.12, py + ph * 0.2, pw * 0.24, ph * 0.6);
+          ctx.fillRect(screenX - pw * 0.3, py + ph * 0.38, pw * 0.6, ph * 0.24);
+          return;
+        }
+
+        // Ennemis & Boss
+        const e = sp.data;
+        const flash = e.hitFlash > 0;
+
+        if (e.type === 'drone') {
+          const r = size * 0.28;
+          const cy = SCREEN_H / 2 - size * 0.08 + Math.sin(globalTime * 5 + e.x) * 5;
+          ctx.fillStyle = flash ? '#ffffff' : '#1b1426';
+          ctx.strokeStyle = '#b026ff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(screenX, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // Œil laser
+          ctx.fillStyle = '#ff00ff';
+          ctx.beginPath();
+          ctx.arc(screenX, cy, r * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (e.type === 'spark') {
+          const cy = SCREEN_H / 2 + size * 0.06;
+          const w = size * 0.45;
+          ctx.fillStyle = flash ? '#ffffff' : '#240b38';
+          ctx.strokeStyle = '#ff00ff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(screenX, cy - w * 0.7);
+          ctx.lineTo(screenX + w * 0.6, cy);
+          ctx.lineTo(screenX, cy + w * 0.6);
+          ctx.lineTo(screenX - w * 0.6, cy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Yeux électriques
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(screenX - w * 0.25, cy - w * 0.15, w * 0.16, w * 0.16);
+          ctx.fillRect(screenX + w * 0.1, cy - w * 0.15, w * 0.16, w * 0.16);
+        } else if (e.type === 'titan') {
+          // Colosse TITAN-26
+          const bw = size * 0.72;
+          const bh = size * 0.95;
+          ctx.fillStyle = flash ? '#ffffff' : '#140f1f';
+          ctx.strokeStyle = '#b026ff';
+          ctx.lineWidth = 3;
+          ctx.fillRect(screenX - bw / 2, topY + size * 0.05, bw, bh);
+          ctx.strokeRect(screenX - bw / 2, topY + size * 0.05, bw, bh);
+          // Visière lumineuse
+          ctx.fillStyle = '#ff00ff';
+          ctx.fillRect(screenX - bw * 0.28, topY + bh * 0.18, bw * 0.56, bh * 0.1);
+          // Canons plasma latéraux
+          ctx.fillStyle = '#2d1c47';
+          ctx.fillRect(screenX - bw * 0.68, topY + bh * 0.35, bw * 0.18, bh * 0.36);
+          ctx.fillRect(screenX + bw * 0.5, topY + bh * 0.35, bw * 0.18, bh * 0.36);
+        } else if (e.type === 'core46' || e.type === 'decoy') {
+          const alpha = e.type === 'decoy' ? 0.5 : 1.0;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          const cy = SCREEN_H / 2 + Math.sin(globalTime * 3) * 6;
+          const r = size * 0.34;
+          // Anneaux orbitaux
+          ctx.strokeStyle = '#e056fd';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(screenX, cy, r * 1.45, r * 0.42, globalTime * 1.5, 0, Math.PI * 2);
+          ctx.stroke();
+          // Noyau obsidienne
+          ctx.fillStyle = flash ? '#ffffff' : '#0f081a';
+          ctx.strokeStyle = '#b026ff';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(screenX, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // Œil central
+          ctx.fillStyle = '#ff00ff';
+          ctx.beginPath();
+          ctx.arc(screenX, cy, r * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(screenX, cy, r * 0.16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Pistolet laser pixel art avec états Idle, Fire et Recoil (main relevée)
+      function drawFirstPersonWeapon() {
+        const bobX = Math.cos(player.bobPhase) * 6;
+        const bobY = Math.abs(Math.sin(player.bobPhase)) * 6;
+
+        let offsetX = 0;
+        let offsetY = 0;
+        let rot = 0;
+
+        if (player.weaponState === 'fire') {
+          offsetX = 6;
+          offsetY = -8;
+          rot = -0.08;
+        } else if (player.weaponState === 'recoil') {
+          // Recul prononcé vers le haut comme demandé
+          offsetX = 12;
+          offsetY = -28;
+          rot = -0.26;
+        }
+
+        ctx.save();
+        ctx.translate(SCREEN_W * 0.72 + bobX + offsetX, SCREEN_H * 0.84 + bobY + offsetY);
+        ctx.rotate(rot);
+
+        // Flash de tir néon violet en étoile
+        if (player.weaponState === 'fire') {
+          ctx.fillStyle = '#ff00ff';
+          ctx.beginPath();
+          for (let i = 0; i < 12; i++) {
+            const ang = (i * Math.PI) / 6;
+            const rad = i % 2 === 0 ? 46 : 18;
+            ctx.lineTo(-68 + Math.cos(ang) * rad, -44 + Math.sin(ang) * rad);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-68, -44, 14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Petite fumée violette pendant le recul
+        if (player.weaponState === 'recoil') {
+          ctx.fillStyle = 'rgba(224, 86, 253, 0.55)';
+          ctx.beginPath();
+          ctx.arc(-66, -64, 7, 0, Math.PI * 2);
+          ctx.arc(-60, -76, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Corps du pistolet laser en pixel art (blocs nets)
+        ctx.fillStyle = '#181422';
+        ctx.fillRect(-70, -56, 108, 42);
+        ctx.strokeStyle = '#05020a';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(-70, -56, 108, 42);
+
+        // Bobines néon violettes sur le dessus
+        for (let i = 0; i < 5; i++) {
+          ctx.fillStyle = '#b026ff';
+          ctx.fillRect(-54 + i * 11, -52, 7, 14);
+          ctx.fillStyle = '#f5a6ff';
+          ctx.fillRect(-52 + i * 11, -50, 3, 10);
+        }
+
+        // Tube d'énergie latéral
+        ctx.fillStyle = '#e056fd';
+        ctx.fillRect(-62, -32, 66, 5);
+
+        // Crosse & main gantée noire
+        ctx.fillStyle = '#110e17';
+        ctx.fillRect(6, -16, 36, 64);
+        ctx.strokeRect(6, -16, 36, 64);
+        // Doigts gantés
+        ctx.fillStyle = '#241e30';
+        ctx.fillRect(2, -10, 26, 12);
+        ctx.fillRect(4, 4, 24, 11);
+        ctx.fillRect(6, 17, 22, 11);
+
+        ctx.restore();
+      }
+
+      // Jumpscare plein écran de SPARK
+      function drawSparkJumpscare() {
+        const w = SCREEN_W;
+        const h = SCREEN_H;
+        ctx.fillStyle = Math.random() > 0.5 ? '#1a0029' : '#000000';
+        ctx.fillRect(0, 0, w, h);
+
+        const jx = (Math.random() - 0.5) * 30;
+        const jy = (Math.random() - 0.5) * 30;
+        ctx.save();
+        ctx.translate(w / 2 + jx, h / 2 + jy);
+        ctx.fillStyle = '#24053d';
+        ctx.strokeStyle = '#ff00ff';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(0, -140);
+        ctx.lineTo(150, 0);
+        ctx.lineTo(0, 140);
+        ctx.lineTo(-150, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Yeux perçants
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-75, -35, 45, 35);
+        ctx.fillRect(30, -35, 45, 35);
+        ctx.fillStyle = '#ff00ff';
+        ctx.fillRect(-60, -25, 18, 18);
+        ctx.fillRect(45, -25, 18, 18);
+        ctx.restore();
+      }
+
+      // =======================================================================
+      // 11. HUD (4 CŒURS PIXEL ART VIOLETS, RADAR, BARRE BOSS, QUANTIQUE)
+      // =======================================================================
+      function drawPixelHeart(x, y, state) {
+        // Motif pixel art inspiré de Minecraft (7x6)
+        const pattern = [
+          '0110110',
+          '1111111',
+          '1111111',
+          '0111110',
+          '0011100',
+          '0001000'
+        ];
+        const p = 3;
+        for (let row = 0; row < pattern.length; row++) {
+          for (let col = 0; col < pattern[row].length; col++) {
+            if (pattern[row][col] === '0') continue;
+            // Contour noir
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x + col * p - 1, y + row * p - 1, p + 2, p + 2);
+          }
+        }
+        for (let row = 0; row < pattern.length; row++) {
+          for (let col = 0; col < pattern[row].length; col++) {
+            if (pattern[row][col] === '0') continue;
+            let color = '#241436'; // vide
+            if (state === 'full' || (state === 'half' && col < 3)) {
+              color = '#a81cff';
+              if (row === 1 && col === 1) color = '#ffffff'; // reflet blanc
+            }
+            ctx.fillStyle = color;
+            ctx.fillRect(x + col * p, y + row * p, p, p);
+          }
+        }
+      }
+
+      function drawHUD() {
+        const w = SCREEN_W;
+        const h = SCREEN_H;
+
+        // 1. Haut-gauche : 4 cœurs violets + nom du secteur
+        for (let i = 0; i < 4; i++) {
+          const heartHP = player.hp - i * 2;
+          const st = heartHP >= 2 ? 'full' : heartHP === 1 ? 'half' : 'empty';
+          drawPixelHeart(14 + i * 28, 14, st);
+        }
+
+        ctx.fillStyle = '#e056fd';
+        ctx.font = 'bold 10px "Share Tech Mono", monospace';
+        ctx.fillText(LEVELS[currentLevelIdx].name, 14, 46);
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        ctx.font = '9px "Share Tech Mono", monospace';
+        ctx.fillText(LEVELS[currentLevelIdx].objective, 14, 58);
+
+        // 2. Haut-centre : Barre de vie du Boss si présent
+        const boss = enemies.find(e => (e.type === 'titan' || e.type === 'core46') && e.hp > 0);
+        if (boss) {
+          const bw = 220;
+          const bx = (w - bw) / 2;
+          ctx.fillStyle = 'rgba(10, 4, 20, 0.8)';
+          ctx.strokeStyle = '#b026ff';
+          ctx.lineWidth = 2;
+          ctx.fillRect(bx, 14, bw, 14);
+          ctx.strokeRect(bx, 14, bw, 14);
+          const ratio = Math.max(0, boss.hp / boss.maxHp);
+          ctx.fillStyle = boss.phase === 2 ? '#ff00ff' : '#b026ff';
+          ctx.fillRect(bx + 2, 16, (bw - 4) * ratio, 10);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 10px "Orbitron", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${boss.name} ${boss.phase === 2 ? '// PHASE 2' : ''}`, w / 2, 40);
+          ctx.textAlign = 'left';
+        }
+
+        // 3. Haut-droite : Radar holographique
+        const radarSize = 78;
+        const rx = w - radarSize - 12;
+        const ry = 12;
+        ctx.fillStyle = 'rgba(8, 3, 18, 0.78)';
+        ctx.strokeStyle = 'rgba(176, 38, 255, 0.75)';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(rx, ry, radarSize, radarSize);
+        ctx.strokeRect(rx, ry, radarSize, radarSize);
+
+        const cellW = radarSize / map[0].length;
+        const cellH = radarSize / map.length;
+        for (let y = 0; y < map.length; y++) {
+          for (let x = 0; x < map[y].length; x++) {
+            if (map[y][x] > 0) {
+              ctx.fillStyle = map[y][x] === 5 ? '#00f5d4' : map[y][x] === 4 ? '#ff1744' : 'rgba(176, 38, 255, 0.35)';
+              ctx.fillRect(rx + x * cellW, ry + y * cellH, cellW, cellH);
+            }
+          }
+        }
+        // Ennemis sur le radar
+        for (const e of enemies) {
+          if (e.hp <= 0) continue;
+          ctx.fillStyle = e.type === 'titan' || e.type === 'core46' ? '#ff00ff' : '#ff4dff';
+          ctx.fillRect(rx + e.x * cellW - 2, ry + e.y * cellH - 2, 4, 4);
+        }
+        // Joueur sur le radar
+        const px = rx + player.x * cellW;
+        const py = ry + player.y * cellH;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(px - 2, py - 2, 4, 4);
+        ctx.strokeStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + Math.cos(player.angle) * 8, py + Math.sin(player.angle) * 8);
+        ctx.stroke();
+
+        // 4. Bas-gauche : Jauge Distorsion Quantique [F]
+        const qw = 140;
+        const qx = 14;
+        const qy = h - 26;
+        ctx.fillStyle = 'rgba(10, 4, 20, 0.78)';
+        ctx.strokeStyle = player.quantumActive ? '#ff00ff' : '#b026ff';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(qx, qy, qw, 12);
+        ctx.strokeRect(qx, qy, qw, 12);
+        ctx.fillStyle = player.quantumActive ? '#ff66ff' : '#b026ff';
+        ctx.fillRect(qx + 2, qy + 2, (qw - 4) * (player.quantum / player.maxQuantum), 8);
+        ctx.fillStyle = '#e056fd';
+        ctx.font = 'bold 9px "Share Tech Mono", monospace';
+        ctx.fillText('DISTORSION QUANTIQUE [F]', qx, qy - 4);
+
+        // 5. Réticule central dynamique
+        const cx = w / 2;
+        const cy = h / 2;
+        ctx.strokeStyle = hitMarkerTimer > 0 ? '#ff00ff' : 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = hitMarkerTimer > 0 ? 2 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 7, cy); ctx.lineTo(cx - 3, cy);
+        ctx.moveTo(cx + 3, cy); ctx.lineTo(cx + 7, cy);
+        ctx.moveTo(cx, cy - 7); ctx.lineTo(cx, cy - 3);
+        ctx.moveTo(cx, cy + 3); ctx.lineTo(cx, cy + 7);
+        ctx.stroke();
+      }
+
+      // =======================================================================
+      // 12. BOUCLE PRINCIPALE (60 FPS)
+      // =======================================================================
+      let lastTime = performance.now();
+
+      function gameLoop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        globalTime += dt;
+
+        if (gameState === 'MENU') {
+          drawMenuScene(globalTime, 0);
+        } else if (gameState === 'TRANSITION') {
+          transitionTime += dt;
+          if (transitionTime < 1.1) {
+            drawMenuScene(globalTime, transitionTime / 1.1);
+          } else if (transitionTime < 2.6) {
+            drawAbyssTunnel((transitionTime - 1.1) / 1.5);
+          } else {
+            gameState = 'PLAYING';
+            pointerHint.style.display = 'block';
+            loadLevel(0, true);
+          }
+        } else if (gameState === 'PLAYING') {
+          updatePlaying(dt);
+          render3DScene();
+        } else if (gameState === 'PAUSED') {
+          render3DScene();
+        }
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      // =======================================================================
+      // 13. GESTION DES ÉVÉNEMENTS (CLAVIER, SOURIS, POINTER LOCK, BOUTONS)
+      // =======================================================================
+      function exitPointerLock() {
+        if (document.pointerLockElement === canvas && document.exitPointerLock) {
+          document.exitPointerLock();
+        }
+      }
+
+      window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (e.code === 'Space' && gameState === 'PLAYING') {
+          e.preventDefault();
+          fireWeapon();
+        }
+        if (e.code === 'KeyF' && gameState === 'PLAYING') {
+          toggleQuantum();
+        }
+        if ((e.code === 'KeyP' || e.code === 'Escape') && (gameState === 'PLAYING' || gameState === 'PAUSED')) {
+          togglePause();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+      });
+
+      canvas.addEventListener('mousedown', (e) => {
+        if (gameState !== 'PLAYING') return;
+        audio.initContext();
+        if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+          canvas.requestPointerLock();
+        }
+        if (e.button === 0) fireWeapon();
+        if (e.button === 2) toggleQuantum();
+      });
+
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      window.addEventListener('mousemove', (e) => {
+        if (gameState === 'PLAYING' && document.pointerLockElement === canvas) {
+          player.angle += e.movementX * 0.0028;
+        }
+      });
+
+      function togglePause() {
+        if (gameState === 'PLAYING') {
+          gameState = 'PAUSED';
+          exitPointerLock();
+          modalPause.classList.add('active');
+        } else if (gameState === 'PAUSED') {
+          gameState = 'PLAYING';
+          modalPause.classList.remove('active');
+        }
+      }
+
+      // Boutons du Menu & Modales
+      document.getElementById('btn-start').addEventListener('click', () => {
+        audio.initContext();
+        audio.playSFX('door');
+        menuOverlay.classList.add('hidden');
+        transitionTime = 0;
+        gameState = 'TRANSITION';
+      });
+
+      document.getElementById('btn-controls').addEventListener('click', () => {
+        modalControls.classList.add('active');
+      });
+
+      document.getElementById('btn-close-controls').addEventListener('click', () => {
+        modalControls.classList.remove('active');
+      });
+
+      btnSound.addEventListener('click', () => audio.toggle());
+      btnPauseSound.addEventListener('click', () => audio.toggle());
+
+      document.getElementById('btn-resume').addEventListener('click', () => togglePause());
+
+      function returnToMenu() {
+        modalPause.classList.remove('active');
+        modalGameover.classList.remove('active');
+        modalVictory.classList.remove('active');
+        pointerHint.style.display = 'none';
+        audio.stopMusic();
+        gameState = 'MENU';
+        menuOverlay.classList.remove('hidden');
+      }
+
+      document.getElementById('btn-pause-menu').addEventListener('click', returnToMenu);
+      document.getElementById('btn-go-menu').addEventListener('click', returnToMenu);
+      document.getElementById('btn-vic-menu').addEventListener('click', returnToMenu);
+
+      document.getElementById('btn-retry').addEventListener('click', () => {
+        modalGameover.classList.remove('active');
+        gameState = 'PLAYING';
+        pointerHint.style.display = 'block';
+        loadLevel(currentLevelIdx, false);
+      });
+
+      document.getElementById('btn-replay').addEventListener('click', () => {
+        modalVictory.classList.remove('active');
+        gameState = 'PLAYING';
+        pointerHint.style.display = 'block';
+        loadLevel(0, true);
+      });
+
+      // Activation automatique des contrôles tactiles sur mobile/tablette
+      if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+        document.getElementById('touch-controls').style.display = 'block';
+        document.querySelectorAll('.t-btn[data-key]').forEach(btn => {
+          const k = btn.dataset.key;
+          btn.addEventListener('touchstart', (e) => { e.preventDefault(); touchKeys[k] = true; });
+          btn.addEventListener('touchend', (e) => { e.preventDefault(); touchKeys[k] = false; });
+        });
+        document.getElementById('t-fire').addEventListener('touchstart', (e) => { e.preventDefault(); fireWeapon(); });
+        document.getElementById('t-quantum').addEventListener('touchstart', (e) => { e.preventDefault(); toggleQuantum(); });
+      }
+
+      // Lancement de la boucle au chargement
+      window.onload = () => {
+        lastTime = performance.now();
+        requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
