@@ -1,0 +1,7 @@
+[build]
+  publish = "."
+
+[[redirects]]
+  from = "/"
+  to = "/protocole_46_jeu_fps_2_5d_sci_fi.html"
+  status = 200
